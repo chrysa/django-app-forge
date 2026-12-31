@@ -10,7 +10,7 @@
   `pyproject.toml`, `README.md`, `Dockerfile.test`.
 - **[EXTERNAL]** `chrysa-codegen` is pinned by a specific commit SHA; upgrading
   the engine means bumping that pin. Evidence: `pyproject.toml`.
-- **[HARD]** Python ≥ 3.14, Django ≥ 4.2. Evidence: `pyproject.toml`, `CLAUDE.md`.
+- **[HARD]** Python ≥ 3.14, Django ≥ 5.0. Evidence: `pyproject.toml`, `CLAUDE.md`.
 
 ## Runtime behaviour
 

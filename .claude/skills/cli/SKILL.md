@@ -1,18 +1,18 @@
 ---
-name: documentation-map-root-docs-authored-fro
-description: "Procedure: Documentation map (root docs — authored from the code). Use when this procedure is needed."
+name: cli
+description: "Procedure: CLI. Use when this procedure is needed."
 ---
 
-Project-specific docs live at the repo root and are the source of truth for this
-scaffolder. The generic `docs/`, `decisions/`, `schemas/`, `workflows/`,
-`prompts/`, `legal/` trees are unfilled docs-structure **boilerplate stubs** —
-see `REVIEW.md`.
+| Task | Read this skill file |
+|------|---------------------|
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
 
-- `PRD.md` / `TRD.md` — product & technical requirements (REQ-PROD/REQ-TECH).
-- `ARCHITECTURE.md` — thin-adapter design, data flow, boundaries.
-- `REQUIREMENTS.md` — traceability matrix.
-- `CONSTRAINTS.md` · `DECISIONS.md` (ADR-DAF-00x) · `TESTING.md` ·
-  `SECURITY.md` · `GLOSSARY.md` · `REVIEW.md`.
+<!-- gitnexus:end -->
 
 
 <!-- chrysa:standards:start · managed by distribute-standards.sh · DO NOT EDIT -->
@@ -37,7 +37,7 @@ see `REVIEW.md`.
 - Branch model — `main` is production, `develop` is the workspace
 - Merge
 - One PR per issue
-- Every PR references a Shortcut story
+- Every PR references a Shortcut story — except in public open-source repos (DEC-V3-006), where a linked GitHub issue is enough; Shortcut stays the internal tracker
 - Issues and PRs are type-driven
 
 ### Architecture, decoupling & portability · `standards/rules/architecture.md`
@@ -82,6 +82,8 @@ see `REVIEW.md`.
 - Agent actions are governed
 - An AI feature is evaluated, not just shipped
 - An agent writes only where the owner owns
+- A retryable operation proves the retry has no external effects
+- A mass-mutation batch returns the explicit list of what it changed
 
 ### Security, identity & sessions · `standards/rules/security.md`
 - Per-person data implies a user account — no exceptions dressed up as simplicity
@@ -105,6 +107,14 @@ see `REVIEW.md`.
 - A cache is a correctness contract, not a sprinkle of speed
 - Quality gates
 - Error handling pattern (all automations)
+
+### Product surfaces · `standards/rules/product.md`
+- A public web surface is legally compliant, consent-respecting, and operable — before it ships
+- Setup wizard & config panel
+- A game is DRM-free and fully playable solo offline
+- Every product that is operated ships a management backoffice
+- If a user can supply a file, the product accepts an upload
+- A floating assistant where it earns its place — never as decoration
 
 ### Backend Python · `standards/rules/backend-python.md`
 - Python packaging — `pyproject.toml` is the single source of truth
@@ -133,14 +143,8 @@ see `REVIEW.md`.
 - Local dev runs the code in-container, live, in debug mode — never the production server
 - Default to dev mode when starting an app locally — any other mode only when explicitly asked
 - `.dockerignore` mandatory & exhaustive
+- Healthchecks live in the Dockerfile, and are language-agnostic and native
 - Container-runtime policy
-
-### Product surfaces · `standards/rules/product.md`
-- Setup wizard & config panel
-- A game is DRM-free and fully playable solo offline
-- Every product that is operated ships a management backoffice
-- If a user can supply a file, the product accepts an upload
-- A floating assistant where it earns its place — never as decoration
 
 ### Design system · `standards/rules/design.md`
 - Design system

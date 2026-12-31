@@ -34,10 +34,6 @@ project.
    The real, project-specific example is `examples/demo/` (runnable Django
    project) — which is correct and matches the code.
 
-3. **Machine-coupled path in `.mcp.json`.** The `graphify` server hardcodes
-   `/home/anthony/…/graph.json`, contrary to the chrysa machine-agnostic
-   standard. Config hygiene, not correctness. See `SECURITY.md`.
-
 ## Things that are correct and good
 
 - README, `apps.example.yaml`, and `examples/demo/` agree with the code.
@@ -51,7 +47,6 @@ project.
 1. Resolve the boilerplate stub trees (fill or remove) — highest signal risk.
 2. Populate `CHANGELOG.md` on first release (currently `[Unreleased]` only).
 3. Fill `tests/*.md` scenario catalogues or drop them.
-4. Relativize the `.mcp.json` graphify path.
 
 ## Docs generated this pass (root only)
 

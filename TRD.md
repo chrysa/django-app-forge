@@ -6,7 +6,7 @@
 
 - **Language:** Python ≥ 3.14 (`requires-python`, `CLAUDE.md`; test bytecode is
   `cpython-314`). Evidence: `pyproject.toml`, `src/.../__pycache__/*.cpython-314.pyc`.
-- **Framework:** Django ≥ 4.2 (management command + `AppConfig`). Evidence:
+- **Framework:** Django ≥ 5.0 (management command + `AppConfig`). Evidence:
   `pyproject.toml`, `CLAUDE.md`.
 - **Deps:** Django, PyYAML, `chrysa-codegen` (git-pinned, private). Evidence:
   `pyproject.toml`.

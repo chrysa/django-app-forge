@@ -1,66 +1,87 @@
-# ARCHITECTURE — django-app-forge
+# Architecture — django-app-forge
 
-> Tags: **FACT** / **INFERENCE** / **UNKNOWN**. Evidence = repo-relative paths.
+> Grounded in the repository's manifests and source. Where documentation and
+> manifests disagree, the manifests win.
 
-## One-liner
+## Purpose
 
-**FACT** A thin Django adapter over the shared `chrysa-codegen` generation
-engine. The core stays import-free of Django so it is unit-testable in isolation.
-(Evidence: `README.md` "Architecture", `CLAUDE.md`, `AGENTS.md`.)
+Generate one or more Django apps with a custom directory structure from a single
+YAML file. A generic, declarative replacement for the per-project Python
+scaffolding scripts otherwise copied around. Existing files are skipped by
+default (never clobbered); `--force` overwrites and `--dry-run` previews without
+touching disk.
 
-## Components (`src/django_app_forge/`)
+## Stack
 
-| Module | Role | Django-free? | Evidence |
-|--------|------|--------------|----------|
-| `spec.py` | Parse + validate the YAML document into typed dataclasses (`ProjectSpec`, `AppSpec`, `FileSpec`); raises `SpecError` | yes | `spec.py`, `test_spec.py` |
-| `naming.py` | `to_snake`/`to_pascal` (re-exported from engine) + `derived_context` building the per-app `app_name/app_label/app_class/app_module` variables | yes | `naming.py`, `test_naming.py` |
-| `render.py` | `{{ var }}` substitution; fails loud on unknown variables (`RenderError`) | yes | `render.py`, `test_render.py` |
-| `generator.py` | `plan()` (pure, computes ordered `Action`s) → `apply()` (touches disk) | yes | `generator.py`, `test_generator.py` |
-| `apps.py` | `AppConfig` (`verbose_name = "Django App Forge"`) | no (Django) | `apps.py` |
-| `management/commands/forgeapps.py` | Thin `manage.py` wrapper: arg parsing, load YAML, call spec/plan/apply, report | no (Django) | `forgeapps.py`, `test_command.py` |
+- **Language:** Python `>=3.14` (packaging target; note ruff config comments that
+  the toolchain currently pins some behaviour to py313 due to an upstream bug).
+- **Framework:** Django `>=4.2` (integrates as a Django app exposing a management
+  command).
+- **Runtime deps:** `PyYAML>=6.0`; `chrysa-codegen` — the generation engine —
+  pulled from the **private** `chrysa/chrysa-lib` monorepo via a pinned git URL
+  (`packages/python/codegen`). Installation therefore requires GitHub read
+  credentials; in CI the token is passed as a BuildKit secret (`ghtoken`).
+- **Build backend:** setuptools (`pyproject.toml`, src layout).
+- **Tooling:** pytest + pytest-django + pytest-cov, ruff (lint + format), mypy
+  (strict) with django-stubs.
 
-**FACT** `generator`, `render`, and `naming.to_snake/to_pascal` are re-exported
-from `chrysa_codegen`; the engine (`plan`/`apply`/`render`) lives there, not
-here. (Evidence: `README.md` "Architecture".)
-
-## Data flow
-
-**FACT / INFERENCE** (from `forgeapps.handle` and module roles):
+## Layout
 
 ```
-apps.yaml ──yaml.safe_load──▶ dict
-   └─ spec.load_spec(dict) ─▶ ProjectSpec (validated, typed)
-        └─ generator.plan(spec, root, force) ─▶ [Action(kind=MKDIR|WRITE|SKIP, …)]  (no side effects)
-             └─ generator.apply(actions, dry_run) ─▶ disk writes (skipped when dry_run)
-                  └─ command prints "Generated/Would generate N app(s): D dir(s), F file(s), S skipped."
+src/django_app_forge/
+├── naming.py        # snake/Pascal + per-app derived context (no Django)
+├── render.py        # {{ var }} substitution, fails loud on unknown vars (no Django)
+├── spec.py          # parse + validate YAML into dataclasses (no Django)
+├── generator.py     # plan() pure → apply() touches disk (no Django)
+├── apps.py          # Django AppConfig
+├── py.typed         # typing marker
+└── management/commands/forgeapps.py  # thin Django wrapper over the core
+tests/               # pytest suites (spec, render, naming, generator, command, golden)
+examples/demo/       # runnable Django project to scaffold against
+apps.example.yaml    # complete example spec
+scripts/             # gen_context_files.py, quality_gate.py (repo tooling)
+docs/                # extended docs (architecture.md, security.md, deployment.md, …)
 ```
 
-Per app, `derived_context` merges the global `context` with the derived
-`app_*` names; `render` substitutes those into every file path, file content,
-and directory name. **FACT** A placeholder with no matching variable raises.
+The core modules (`naming`, `render`, `spec`, `generator`) are Django-free and
+pure; `plan()` is pure and `apply()` is the only disk-touching step. The Django
+management command is a thin wrapper over that core.
 
-## Key properties
+## Entrypoints
 
-- **FACT** `plan()` has no side effects; `apply(dry_run=True)` reports actions
-  but writes nothing — this is what makes `--dry-run` exact
-  (`test_dry_run_writes_nothing`).
-- **FACT** Existing files are `SKIP` by default; `--force` switches to overwrite.
-- **FACT** `ActionKind` enum = `MKDIR` / `WRITE` / `SKIP`. (Evidence: `forgeapps.py`.)
+- **`python manage.py forgeapps`** — the Django management command
+  (`src/django_app_forge/management/commands/forgeapps.py`). Flags include
+  `--dry-run` (preview, write nothing) and `--force` (overwrite existing files).
+- Installed/registered as a Django app via `apps.py` (AppConfig).
 
-## Boundaries & dependencies
+## Data / External deps
 
-- **FACT** Runtime deps: Django (≥4.2), PyYAML, and `chrysa-codegen`
-  (git-pinned, private). (Evidence: `pyproject.toml`, `README.md`.)
-- **FACT** `chrysa-codegen` is a package of the private `chrysa/chrysa-lib`
-  monorepo, pinned by commit SHA in `pyproject.toml`
-  (`…@10b75e14…#subdirectory=packages/python/codegen`). Installation requires a
-  GitHub token with read access to `chrysa/chrysa-lib`.
-- **INFERENCE** Relationship to `project-init`: `context-map.json` and the
-  chrysa standards ("every code repo depends on `project-init`") indicate this
-  repo was bootstrapped from the chrysa `project-init` scaffold, but no direct
-  code dependency on `project-init` is present. **UNKNOWN** beyond that.
+- **Input:** a YAML spec file (see `apps.example.yaml`) describing apps, a
+  directory `structure`, and per-app `files` that extend/override by path. File
+  paths, contents, and directory names are rendered with `{{ var }}`
+  substitution; an unmatched placeholder raises an error (generation never
+  produces a half-templated file).
+- **External services:** private git dependency `chrysa-codegen` from
+  `chrysa/chrysa-lib` (GitHub, credentialed). No database or network runtime
+  dependency of its own beyond Django.
+- **Output:** generated app files written to disk (skipped if present unless
+  `--force`); files marked `status: stub` are placeholders to fill in.
 
-## Packaging
+## Build & test
 
-**FACT** `src/` layout, distributed as the `django-app-forge` package; ships
-`py.typed` (typed library). (Evidence: `pyproject.toml`, `src/.../py.typed`.)
+Real commands (from `Makefile` / `pyproject.toml`):
+
+```bash
+make install      # pip install -e ".[dev]" + pre-commit install
+make test         # pytest
+make test-cov     # pytest with coverage (fail-under 85%)
+make lint         # ruff check src/django_app_forge tests
+make format       # ruff format + ruff check --fix
+make typecheck    # mypy src/django_app_forge
+make ci           # lint + typecheck + test
+make docker-test  # CI-parity run in Docker (Dockerfile.test, ghtoken BuildKit secret)
+make build        # python -m build (wheel)
+```
+
+pytest is configured with `pythonpath = [".", "src"]`, `testpaths = ["tests"]`,
+Django settings at `tests/settings.py`, and `--cov-fail-under=85`.
