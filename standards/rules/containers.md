@@ -31,6 +31,12 @@ Canonical source of truth is the canon; edit there, then run `make gen-agent-vie
 - **Tool caches & deps never touch the project tree.** `__pycache__`, `.pytest_cache`,
   `.ruff_cache`, `.mypy_cache`, `.benchmarks`, `node_modules`, and pip/npm/uv download caches
   are regenerable machine artifacts — they must be **invisible in the repo working copy**.
+  **Fewest cache files possible is the target:** a cache that earns nothing is disabled outright
+  (e.g. `PYTEST_ADDOPTS: -p no:cacheprovider`), and wherever a tool exposes a cache-dir env var it
+  is redirected to an **ephemeral out-of-tree location** — `/tmp` for host/CI runs
+  (`RUFF_CACHE_DIR: /tmp/ruff_cache`, `MYPY_CACHE_DIR: /tmp/mypy_cache`,
+  `PYTHONPYCACHEPREFIX: /tmp/pycache`), a named volume under `/caches` in-container (below). A repo
+  or working copy that accumulates cache directories is a defect, not a convenience.
   Enforcement is three-layered and all three are mandatory:
   1. **`.gitignore`** carries the managed canonical block (`templates/gitignore.canonical`) so
      they are never tracked. Appended, not hand-maintained.
@@ -113,8 +119,8 @@ Canonical source of truth is the canon; edit there, then run `make gen-agent-vie
 
 - **A compose file is minimal — declare only what the stack needs, default the rest.** A
   `docker-compose*.yml` is a description of *this* stack, not a copy of Compose's defaults. It
-  declares the services, their `build.target`/`image`, `depends_on`, `environment`, volumes,
-  `healthcheck` and `restart` — and **nothing Compose already does for you**. Forbidden as
+  declares the services, their `build.target`/`image`, `depends_on`, `environment`, volumes
+  and `restart` — and **nothing Compose already does for you**. Forbidden as
   noise: an explicit `networks:` block re-declaring the default bridge and wiring every service
   to it (Compose already puts all services on a shared default network with service-name DNS —
   see the ports rule), a redundant `container_name`, a `version:` top-level key (obsolete in
@@ -171,6 +177,13 @@ Canonical source of truth is the canon; edit there, then run `make gen-agent-vie
   `.env*`, `*.log`. Base images pin an explicit version or digest (never a bare `FROM …:latest`);
   no secret in build args or image layers (BuildKit secrets or runtime env only). Every application
   Dockerfile declares a `HEALTHCHECK`, and compose services set `restart: unless-stopped`.
+
+- **Healthchecks live in the Dockerfile, and are language-agnostic and native.** The probe is
+  the image's `HEALTHCHECK`; a compose `healthcheck:` exists only to override it locally (dev
+  port, interval) or for a third-party image that ships none. It never calls the project's
+  language runtime (`python -c`, `node -e`, `npm run`, `manage.py`): use the service's own probe
+  (`pg_isready`, `redis-cli ping`), else `bash` `/dev/tcp`, else an HTTP client already in the
+  base image — never install `curl` just to probe. Detail: annexe `CONTAINERS-K3S.md` CT-004.
 
 ## Container-runtime policy
 
